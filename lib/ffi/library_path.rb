@@ -41,6 +41,7 @@ module FFI
   #   libvips-42.dll    on Windows
   #   libvips.so.42     on Linux
   #   libvips.42.dylib  on Macos
+  #   libvips.so.2      on OpenBSD (different ABI numbering)
   #
   # See https://packaging.ubuntu.com/html/libraries.html for more information about library naming.
   class LibraryPath
@@ -82,6 +83,8 @@ module FFI
           "#{Platform::LIBPREFIX}#{name}-#{abi_number}.#{Platform::LIBSUFFIX}"
         elsif Platform.mac?
           "#{Platform::LIBPREFIX}#{name}.#{abi_number}.#{Platform::LIBSUFFIX}"
+        elsif Platform.is_os("openbsd")
+          "lib#{name}.so"
         else # Linux? BSD? etc.
           "#{Platform::LIBPREFIX}#{name}.#{Platform::LIBSUFFIX}.#{abi_number}"
         end
