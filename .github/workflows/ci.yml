@@ -118,12 +118,12 @@ jobs:
 
     - if: matrix.os == 'windows-latest' || matrix.os != 'windows-11-arm'
       # force the use of GNU make.exe on MSWIN platform for building libtest.dll
-      run: bundle exec rake test MAKE=make
+      run: bundle exec rake test LIBTEST_MAKE=make
 
     - if: "!startsWith(matrix.os, 'windows')"
       run: bundle exec rake test FFI_TEST_GC=true
 
-    - run: bundle exec rake bench:all MAKE=make
+    - run: bundle exec rake bench:all LIBTEST_MAKE=make
       if: ${{ matrix.ruby != 'truffleruby-head' && matrix.ruby != 'jruby-head' }}
       env:
         ITER: 10
