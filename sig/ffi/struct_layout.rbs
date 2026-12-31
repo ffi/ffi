@@ -2,8 +2,20 @@ module FFI
   class StructLayout
     #TODO
 
+    def bitfield: (Symbol name) -> Field?
+
     class Field
       #TODO
+    end
+
+    class Bitfield < Field
+      attr_reader bit_offset: Integer
+      attr_reader bits: Integer
+
+      def initialize: (String | Symbol name, Type `type`, Integer bit_offset, Integer bits, ?signed: bool) -> void
+      def size: () -> Integer
+      def get: (AbstractMemory ptr) -> untyped
+      def put: (AbstractMemory ptr, untyped value) -> nil
     end
   end
 end

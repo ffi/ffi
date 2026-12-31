@@ -97,7 +97,7 @@ sbv_initialize(VALUE self, VALUE rbStructClass)
     VALUE rbLayout = Qnil;
 
     rbLayout = rb_ivar_get(rbStructClass, rb_intern("@layout"));
-    if (!rb_obj_is_instance_of(rbLayout, rbffi_StructLayoutClass)) {
+    if (!rb_obj_is_kind_of(rbLayout, rbffi_StructLayoutClass)) {
         rb_raise(rb_eTypeError, "wrong type in @layout ivar (expected FFI::StructLayout)");
     }
 

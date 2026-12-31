@@ -33,6 +33,7 @@
 
 require 'ffi/platform'
 require 'ffi/struct_layout'
+require 'ffi/bitfield'
 require 'ffi/struct_layout_builder'
 require 'ffi/struct_by_reference'
 
@@ -144,6 +145,31 @@ module FFI
       self.ptr(flags)
     end
 
+    # Access to bitfields. Only structs that have bitfields include this, because
+    # the native methods are faster for all other fields.
+    # @api private
+    module BitfieldAccess
+      # @param [Symbol] name
+      # @return [Object]
+      # Get the value of a field.
+      def [](name)
+        field = layout.bitfield(name)
+        field ? field.get(pointer) : super
+      end
+
+      # @param [Symbol] name
+      # @param value
+      # @return value
+      # Set the value of a field.
+      def []=(name, value)
+        field = layout.bitfield(name)
+        return super unless field
+
+        raise FrozenError, "can't modify frozen #{self.class}" if frozen?
+        field.put(pointer, value)
+      end
+    end
+
     class ManagedStructConverter < StructByReference
 
       # @param [Struct] struct_class
@@ -202,6 +228,15 @@ module FFI
       #             :function2, callback([:pointer], :void),
       #             :field3, :string
       #    end
+      #  @example Creating a layout with bitfields
+      #    class MyFlags < Struct
+      #      layout :mode, :uint, { bits: 3 },
+      #             :level, :int, { bits: 5 },
+      #             nil, :uint, { bits: 4 },                   # unnamed bitfield
+      #             :ready, :bool, { bits: 1 },
+      #             :last, :uint, { bits: 2, bit_offset: 30 }  # set offset to 30 bits for this field
+      #    end
+      #  Bitfields are placed where the C compiler of the current platform places them.
       def layout(*spec)
         return @layout if spec.size == 0
 
@@ -301,6 +336,13 @@ module FFI
           name, type = spec[i, 2]
           i += 2
 
+          # If the next param is a Hash, it specifies a bitfield
+          if spec[i].kind_of?(Hash)
+            add_bitfield(builder, name, type, spec[i])
+            i += 1
+            next
+          end
+
           # If the next param is a Integer, it specifies the offset
           if spec[i].kind_of?(Integer)
             offset = spec[i]
@@ -311,6 +353,14 @@ module FFI
 
           builder.add name, find_field_type(type), offset
         end
+      end
+
+      def add_bitfield(builder, name, type, options)
+        # Including BitfieldAccess would slow down every other struct
+        raise ArgumentError, "bitfields need a subclass of #{self}" if equal?(Struct) || equal?(Union)
+
+        builder.add_bitfield(name, find_field_type(type), **options)
+        include BitfieldAccess
       end
     end
   end

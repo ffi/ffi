@@ -43,6 +43,8 @@ module FFI
       @packed = false
       @union = false
       @fields = Array.new
+      @bitfields = Hash.new
+      @bitfield_placer = nil
     end
 
     # Set size attribute with +size+ only if +size+ is greater than attribute value.
@@ -133,6 +135,7 @@ module FFI
       @fields << field
       @alignment = [ @alignment, field.alignment ].max unless @packed
       @size = [ @size, field.size + (@union ? 0 : field.offset) ].max
+      @bitfield_placer.continue_at(@size) if @bitfield_placer
 
       return self
     end
@@ -162,18 +165,101 @@ module FFI
       add(name, Type::Array.new(type, count), offset)
     end
 
+    # @param [String, Symbol, nil] name name of the bitfield, +nil+ if it has none
+    # @param [DataConverter, Type] type integer, boolean or enum type
+    # @param [Integer] bits number of bits
+    # @param [Integer, nil] bit_offset offset from the start of the struct in bits
+    # @return [self]
+    # Add a bitfield to the builder. It is placed where the C compiler of the
+    # platform places it, unless +bit_offset+ is given.
+    def add_bitfield(name, type, bits:, bit_offset: nil)
+      type = Type::Mapped.new(type) if type.is_a?(DataConverter)
+      native_type = type.is_a?(Type::Mapped) ? type.native_type : type
+      raise TypeError, "invalid bitfield type #{type.inspect}" unless StructLayout::Bitfield::TYPES.include?(native_type)
+
+      max_bits = native_type == Type::BOOL ? 1 : type.size * 8
+      raise ArgumentError, "bitfield #{name.inspect} must have #{name ? 1 : 0} to #{max_bits} bits" unless bits.between?(name ? 1 : 0, max_bits)
+
+      if bit_offset
+        @size = [ @size, (bit_offset + bits + 7) / 8 ].max
+        alignment = type.alignment
+        @bitfield_placer.continue_at(@size) if @bitfield_placer
+      else
+        unless @bitfield_placer
+          @bitfield_placer = BitfieldPlacer.new(union: @union, packed: @packed || nil)
+          @bitfield_placer.continue_at(@size)
+        end
+        bit_offset = @bitfield_placer.place(type.size, type.alignment, bits, named: !name.nil?)
+        @size = @bitfield_placer.size
+        alignment = @bitfield_placer.alignment
+      end
+      @alignment = [ @alignment, alignment ].max unless @packed
+
+      if name
+        field = bitfield = bitfield_for_type(name, type, native_type, bit_offset, bits)
+        field = StructLayout::Mapped.new(name, bitfield.offset, type, bitfield) if type.is_a?(Type::Mapped)
+        @fields << field
+        @bitfields[field] = bitfield
+      end
+
+      return self
+    end
+
     # @return [StructLayout]
     # Build and return the struct layout.
     def build
       # Add tail padding if the struct is not packed
       size = @packed ? @size : align(@size, @alignment)
 
-      layout = StructLayout.new(@fields, size, @alignment)
+      layout = if @bitfields.empty?
+        StructLayout.new(@fields, size, @alignment)
+      else
+        # Structs packed to more than one byte have tail padding too
+        BitfieldStructLayout.new(fields_for_libffi, align(@size, @alignment), @alignment, @fields)
+      end
       layout.__union! if @union
       layout
     end
 
     private
+
+    BITFIELD_STORAGE_TYPES = [ Type::UINT64, Type::UINT32, Type::UINT16, Type::UINT8 ].freeze
+    private_constant :BITFIELD_STORAGE_TYPES
+
+    # @return [StructLayout::Bitfield]
+    def bitfield_for_type(name, type, native_type, bit_offset, bits)
+      # JRuby does not have Type::Mapped#converter
+      if type.respond_to?(:converter) && type.converter.is_a?(FFI::Enum)
+        # Compilers do not agree on whether enums are signed. If they are, the
+        # highest value of an enum that just fits is negative.
+        signed = type.converter.symbol_map.values.any? { |value| value < 0 }
+        StructLayout::Bitfield.new(name, native_type, bit_offset, bits, signed: signed)
+      else
+        StructLayout::Bitfield.new(name, native_type, bit_offset, bits)
+      end
+    end
+
+    # @return [Array<StructLayout::Field>]
+    # Replace the bitfields with integers that cover them without overlapping any other field.
+    def fields_for_libffi
+      fields = @fields - @bitfields.keys
+      storage = []
+      position = 0
+
+      @bitfields.values.sort_by(&:bit_offset).each do |bitfield|
+        position = 0 if @union
+        position = [ position, bitfield.offset ].max
+        limit = @union ? @size : fields.map(&:offset).select { |offset| offset > bitfield.offset }.min || @size
+
+        while position < bitfield.offset + bitfield.size
+          type = BITFIELD_STORAGE_TYPES.find { |t| position % t.size == 0 && position + t.size <= limit } || Type::UINT8
+          storage << StructLayout::Number.new(:"_bitfields_#{storage.size}", position, type)
+          position += type.size
+        end
+      end
+
+      (fields + storage).each_with_index.sort_by { |field, index| [ field.offset, index ] }.map(&:first)
+    end
 
     # @param [Integer] offset
     # @param [Integer] align

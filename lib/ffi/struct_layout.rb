@@ -47,6 +47,13 @@ module FFI
       self[field_name].offset
     end
 
+    # @param [Symbol] name
+    # @return [Field, nil]
+    # Get a bitfield, or +nil+ if there is no bitfield with that name.
+    def bitfield(name)
+      nil
+    end
+
     # An enum {Field} in a {StructLayout}.
     class Enum < Field
 
