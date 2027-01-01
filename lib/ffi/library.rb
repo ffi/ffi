@@ -257,6 +257,21 @@ module FFI
     #       attach_variable :c_myvar, :myvar, :long
     #     end
     #     # now callable via Bar.c_myvar
+    # @overload attach_variable(mname, cname, array)
+    #   @param [#to_s] mname name of ruby method to attach as
+    #   @param [#to_s] cname name of C variable to attach
+    #   @param [Array] array element type and length of a C variable that is an array.
+    #     Leave out the length if it is not known, as in +extern const char name[]+.
+    #     The method then returns a {Pointer} to the first element.
+    #   @example
+    #     module Bar
+    #       extend FFI::Library
+    #       ffi_lib 'my_lib'
+    #       attach_variable :values, :values, [:int, 3]
+    #       attach_variable :name, :name, [:char]
+    #     end
+    #     Bar.values.to_a
+    #     Bar.name.read_string
     # @overload attach_variable(cname, type)
     #   @param [#to_s] mname name of ruby method to attach as
     #   @param [DataConverter, Struct, Symbol, Type] type C variable's type
@@ -295,9 +310,20 @@ module FFI
           end
         code
 
+      elsif type.is_a?(::Array) && type[1].nil?
+        # The length of the array is not known, so return a pointer to its first element
+        pointer = pointer = Pointer.new(find_array_type(type[0]), address) # Assigning twice to suppress unused variable warning
+        self.module_eval(<<-code, __FILE__, __LINE__)
+          @ffi_garrays = {} unless defined?(@ffi_garrays)
+          @ffi_garrays[#{mname.inspect}] = pointer
+          def self.#{mname}
+            @ffi_garrays[#{mname.inspect}]
+          end
+        code
+
       else
         sc = Class.new(FFI::Struct)
-        sc.layout :gvar, find_type(type)
+        sc.layout :gvar, type.is_a?(::Array) ? find_array_type(type) : find_type(type)
         s = sc.new(address)
         #
         # Attach to this module as mname/mname=
@@ -416,6 +442,18 @@ module FFI
     end
 
     private
+    # Find the type of an array or of its elements. Arrays hold structs themselves, not
+    # pointers to them.
+    def find_array_type(type)
+      if type.is_a?(::Array)
+        Type::Array.new(find_array_type(type[0]), type[1])
+      elsif type.is_a?(Class) && type < Struct
+        Type::Struct.new(type)
+      else
+        find_type(type)
+      end
+    end
+
     # Generic enum builder
     #  @param [Class] klass can be one of FFI::Enum or FFI::Bitmask
     #  @param args (see #enum or #bitmask)
@@ -557,6 +595,9 @@ module FFI
         end +
         (defined?(@ffi_gvars) ? @ffi_gvars : {}).map do |name, gvar|
           [name, gvar.layout[:gvar].type]
+        end +
+        (defined?(@ffi_garrays) ? @ffi_garrays : {}).map do |name, _|
+          [name, Type::POINTER]
         end
       ).to_h
     end

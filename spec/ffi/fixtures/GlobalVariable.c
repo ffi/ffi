@@ -60,3 +60,8 @@ gvar_gstruct_set(const struct gstruct* val)
 { 
     gvar_gstruct = *val;
 }
+
+int gvar_array[] = { 1, 2, 3 };
+int gvar_rows[][2] = { { 1, 2 }, { 3, 4 } };
+char gvar_text[] = "some text";
+struct gstruct gvar_gstructs[] = { { 1 }, { 2 } };

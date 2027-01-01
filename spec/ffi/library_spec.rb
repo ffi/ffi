@@ -389,6 +389,82 @@ describe "Library" do
     expect(lib.attached_variables).to eq({ gvaro: FFI::Type::UINT32 })
   end
 
+  describe "array variable" do
+    let(:lib) do
+      Module.new do |m|
+        m.extend FFI::Library
+        ffi_lib TestLibrary::PATH
+      end
+    end
+
+    it "of known length" do
+      lib.attach_variable :gvar, :gvar_array, [:int, 3]
+      expect(lib.gvar.to_a).to eq([1, 2, 3])
+    end
+
+    it "of known length can be changed" do
+      lib.attach_variable :gvar, :gvar_array, [:int, 3]
+      lib.gvar[1] = 20
+      expect(lib.gvar.to_a).to eq([1, 20, 3])
+      lib.gvar[1] = 2
+    end
+
+    it "of known length with text" do
+      lib.attach_variable :gvar, :gvar_text, [:char, 10]
+      expect(lib.gvar.to_s).to eq("some text")
+    end
+
+    it "of known length with structs" do
+      lib.attach_variable :gvar, :gvar_gstructs, [GlobalStruct, 2]
+      expect(lib.gvar.map { |struct| struct[:data] }).to eq([1, 2])
+    end
+
+    it "of unknown length" do
+      lib.attach_variable :gvar, :gvar_array, [:int]
+      expect(lib.gvar).to be_a(FFI::Pointer)
+      expect(lib.gvar.read_array_of_int(3)).to eq([1, 2, 3])
+      expect(lib.gvar[2].read_int).to eq(3)
+    end
+
+    it "of unknown length with text" do
+      lib.attach_variable :gvar, :gvar_text, [:char]
+      expect(lib.gvar.read_string).to eq("some text")
+    end
+
+    it "of unknown length with structs" do
+      lib.attach_variable :gvar, :gvar_gstructs, [GlobalStruct]
+      expect(GlobalStruct.new(lib.gvar[1])[:data]).to eq(2)
+    end
+
+    it "of unknown length with arrays" do
+      lib.attach_variable :gvar, :gvar_rows, [[:int, 2]]
+      expect(lib.gvar[1].read_array_of_int(2)).to eq([3, 4])
+    end
+
+    it "can use types of the library" do
+      lib.typedef :int, :number
+      lib.attach_variable :known, :gvar_array, [:number, 3]
+      lib.attach_variable :unknown, :gvar_array, [:number]
+      expect(lib.known.to_a).to eq([1, 2, 3])
+      expect(lib.unknown[1].read_int).to eq(2)
+    end
+
+    it "can be attached by its C name" do
+      lib.attach_variable :gvar_text, [:char]
+      expect(lib.gvar_text.read_string).to eq("some text")
+    end
+
+    it "is one of the attached variables" do
+      lib.attach_variable :known, :gvar_array, [:int, 3]
+      lib.attach_variable :unknown, :gvar_array, [:int]
+      expect(lib.attached_variables).to match({ known: an_instance_of(FFI::Type::Array), unknown: FFI::Type::POINTER })
+    end
+
+    it "raises an error if it is missing" do
+      expect { lib.attach_variable :gvar, :gvar_missing, [:int] }.to raise_error(FFI::NotFoundError)
+    end
+  end
+
   it "should have shareable constants for Ractor", :ractor do
     res = Ractor.new do
       [
