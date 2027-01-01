@@ -369,6 +369,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: gem-${{ matrix.gem_platform }}
+      - name: Set up QEMU for 32-bit ARM
+        if: startsWith(matrix.image_platform, 'linux/arm/v')
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm
       - name: Build image and Run tests
         run: |
           docker build --rm --platform ${{matrix.image_platform}} --build-arg from_image=${{matrix.from_image}} -t ruby-test -f spec/env/Dockerfile.${{matrix.dockerfile}} .
