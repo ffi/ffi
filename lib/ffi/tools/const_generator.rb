@@ -37,7 +37,7 @@ module FFI
     #  When passed a block, {#calculate} is automatically called at the end of
     #  the block, otherwise you must call it yourself.
     def initialize(prefix = nil, options = {})
-      @includes = ['stdio.h', 'stddef.h']
+      @includes = ['stdio.h', 'stddef.h', 'locale.h']
       @constants = {}
       @prefix = prefix
 
@@ -113,6 +113,7 @@ module FFI
           f.puts "#include <#{inc}>"
         end
         f.puts "\nint main(int argc, char **argv)\n{"
+        f.puts "\tsetlocale(LC_CTYPE, \"\");"
 
         @constants.each_value do |const|
           f.puts <<-EOF
