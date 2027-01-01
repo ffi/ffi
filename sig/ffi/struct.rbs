@@ -1,6 +1,7 @@
 module FFI
   class Struct[out P < AbstractMemory, unchecked out E]
     type layout = Library::ffi_lib_type | singleton(StructLayout::Field) | [layout, Integer]
+    type bitfield = { bits: Integer, ?bit_offset: Integer }
 
     type ptr = Type::Mapped[
       StructByReference[Struct[AbstractMemory, untyped], AbstractMemory],
@@ -24,7 +25,7 @@ module FFI
         ManagedStructConverter[ManagedStruct[AutoPointer, untyped], AutoPointer],
         Pointer, ManagedStruct[AutoPointer, untyped], untyped
       ]
-    def self.layout: (*layout | Integer) -> StructLayout
+    def self.layout: (*layout | Integer | bitfield | nil) -> StructLayout
               | (Hash[Symbol, layout]) -> StructLayout
     def self.size=: (Integer size) -> Integer
 

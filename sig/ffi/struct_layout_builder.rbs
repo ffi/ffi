@@ -1,5 +1,7 @@
 module FFI
   class StructLayoutBuilder
     #TODO
+
+    def add_bitfield: (String | Symbol | nil name, DataConverter[untyped, untyped, untyped] | Type `type`, bits: Integer, ?bit_offset: Integer?) -> self
   end
 end
