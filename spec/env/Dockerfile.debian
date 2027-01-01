@@ -11,6 +11,7 @@ RUN apt-get update -qq && \
   ruby-dev \
   git \
   gcc \
+  libc6-dev \
   make \
   libffi-dev
 
