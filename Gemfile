@@ -9,7 +9,7 @@ group :development do
   gem 'fiddle' # necessary on ruby-4.0+
   gem 'rake', '~> 13.0'
   gem 'rake-compiler', '~> 1.1'
-  gem 'rake-compiler-dock', '~> 1.11.0'
+  gem 'rake-compiler-dock', '~> 1.13.0'
   gem 'rspec', '~> 3.0'
 end
 
