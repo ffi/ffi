@@ -839,14 +839,14 @@ rbffi_Struct_Init(VALUE moduleFFI)
      *
      * For more information, see http://github.com/ffi/ffi/wiki/Structs
      */
-    rbffi_StructClass = rb_define_class_under(moduleFFI, "Struct", rb_cObject);
-    StructClass = rbffi_StructClass; // put on a line alone to help RDoc
+    StructClass = rb_define_class_under(moduleFFI, "Struct", rb_cObject);
+    rbffi_StructClass = StructClass;
     rb_global_variable(&rbffi_StructClass);
 
     /*
      * Document-class: FFI::Struct::InlineArray
      */
-    rbffi_StructInlineArrayClass = rb_define_class_under(rbffi_StructClass, "InlineArray", rb_cObject);
+    rbffi_StructInlineArrayClass = rb_define_class_under(StructClass, "InlineArray", rb_cObject);
     rb_global_variable(&rbffi_StructInlineArrayClass);
 
     /*
